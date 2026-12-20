@@ -1,0 +1,106 @@
+// ROTA: lê nome, valor, descrição e foto de um link de produto (Mercado Livre, Amazon, etc.).
+// Só aceita usuários logados no ROTA (token do Supabase) e só links https públicos.
+const dns=require('dns').promises,net=require('net');
+const SB=process.env.SUPABASE_URL||'https://htyhjhgjspocrvyhujeu.supabase.co';
+const KEY=process.env.SUPABASE_KEY||'sb_publishable_btQPJAL_W1lco1tr4nwdWg_KYIZ8bnK';
+const UA='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+const erro=(m,s=400)=>Object.assign(new Error(m),{status:s});
+
+function privado(ip){
+  if(net.isIPv4(ip)){const[a,b]=ip.split('.').map(Number);
+    return a===0||a===10||a===127||a>=224||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127)}
+  const x=ip.toLowerCase();
+  if(x==='::'||x==='::1'||x.startsWith('fc')||x.startsWith('fd')||/^fe[89ab]/.test(x))return true;
+  const m=x.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);return m?privado(m[1]):false}
+
+async function seguro(u){
+  let url;try{url=new URL(u)}catch(_){throw erro('Link inválido.')}
+  const h=url.hostname;
+  if(url.protocol!=='https:')throw erro('Use um link que comece com https://');
+  if(url.username||url.password||net.isIP(h)||h==='localhost'||!h.includes('.'))throw erro('Link não permitido.');
+  const a=await dns.lookup(h,{all:true}).catch(()=>[]);
+  if(!a.length)throw erro('Não encontrei esse site.');
+  if(a.some(x=>privado(x.address)))throw erro('Link não permitido.');
+  return url}
+
+async function ler(r,max,truncar){
+  const rd=r.body.getReader(),p=[];let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;
+    if(n>max){await rd.cancel();if(truncar){p.push(value.slice(0,value.length-(n-max)));break}throw erro('Arquivo grande demais.')}
+    p.push(value)}
+  return Buffer.concat(p)}
+
+async function baixa(u,{max,accept,truncar}){
+  let url=await seguro(u);
+  for(let i=0;i<5;i++){
+    const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'user-agent':UA,accept,'accept-language':'pt-BR,pt;q=0.9'}});
+    const loc=r.headers.get('location');
+    if(r.status>=300&&r.status<400&&loc){url=await seguro(new URL(loc,url).href);continue}
+    if(!r.ok)throw erro('O site não permitiu ler esse link ('+r.status+'). Preencha manualmente.',422);
+    return{buf:await ler(r,max,truncar),ct:r.headers.get('content-type')||'',url}}
+  throw erro('Muitos redirecionamentos.')}
+
+const ent=s=>String(s||'').replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi,(m,e)=>{
+  const t={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '}[e.toLowerCase()];if(t)return t;
+  const c=e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):parseInt(e.slice(1),10);try{return String.fromCodePoint(c)}catch(_){return m}}).replace(/\s+/g,' ').trim();
+
+function numero(x){
+  if(typeof x==='number')return isFinite(x)&&x>0?x:0;
+  let s=String(x==null?'':x).replace(/[^\d.,]/g,'');if(!s)return 0;
+  const v=s.lastIndexOf(','),p=s.lastIndexOf('.');
+  if(v>=0&&p>=0)s=v>p?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  else if(v>=0)s=s.replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  const n=Number(s);return isFinite(n)&&n>0?n:0}
+
+function metas(html){
+  const m={};
+  for(const t of html.matchAll(/<meta\s+([^>]*?)\/?>/gi)){
+    const a={};for(const k of t[1].matchAll(/([a-zA-Z:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))a[k[1].toLowerCase()]=k[2]??k[3];
+    const n=(a.property||a.name||a.itemprop||'').toLowerCase();if(n&&a.content!=null&&!(n in m))m[n]=ent(a.content)}
+  return m}
+
+function produtoLd(html){
+  const achados=[];
+  const vis=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o))return o.forEach(vis);
+    const t=[].concat(o['@type']||[]);if(t.includes('Product'))achados.push(o);if(o['@graph'])vis(o['@graph'])};
+  for(const s of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){try{vis(JSON.parse(s[1]))}catch(_){}}
+  return achados[0]||null}
+
+function extrair(html,base){
+  const m=metas(html),ld=produtoLd(html)||{};
+  const ofs=[].concat(ld.offers||[]).flatMap(o=>o&&o.offers?[].concat(o.offers):[o]);
+  let preco=0,moeda='';
+  for(const o of ofs){if(!o)continue;const n=numero(o.price??o.lowPrice??o.priceSpecification?.price);if(n){preco=n;moeda=o.priceCurrency||'';break}}
+  if(!preco)preco=numero(m['product:price:amount']||m['og:price:amount']||m['price']);
+  if(!moeda)moeda=m['product:price:currency']||m['og:price:currency']||m['pricecurrency']||'';
+  const tit=(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1];
+  let img=ld.image;if(Array.isArray(img))img=img[0];if(img&&typeof img==='object')img=img.url;
+  img=img||m['og:image']||m['twitter:image'];
+  try{if(img)img=new URL(img,base).href}catch(_){img=''}
+  const nome=ent(ld.name||m['og:title']||m['twitter:title']||tit||'').slice(0,160);
+  const descricao=ent(ld.description||m['og:description']||m['description']||'').slice(0,300);
+  return{nome,descricao,preco,moeda,imagem:img||''}}
+
+async function logado(tok){
+  if(!tok)return false;
+  const r=await fetch(SB+'/auth/v1/user',{headers:{apikey:KEY,authorization:'Bearer '+tok},signal:AbortSignal.timeout(6000)}).catch(()=>null);
+  return !!(r&&r.ok)}
+
+const R=(s,o)=>({statusCode:s,headers:{'content-type':'application/json','cache-control':'no-store'},body:JSON.stringify(o)});
+exports.handler=async ev=>{
+  try{
+    if(ev.httpMethod!=='POST')return R(405,{erro:'Método não permitido.'});
+    const tok=((ev.headers.authorization||ev.headers.Authorization||'').match(/^Bearer (.+)$/)||[])[1];
+    if(!(await logado(tok)))return R(401,{erro:'Entre na sua conta para usar a busca.'});
+    let url;try{url=JSON.parse(ev.body||'{}').url}catch(_){}
+    if(typeof url!=='string'||url.length>2000)return R(400,{erro:'Link inválido.'});
+    const pg=await baixa(url,{max:1.5e6,accept:'text/html,application/xhtml+xml',truncar:true});
+    const d=extrair(pg.buf.toString('utf8'),pg.url.href);
+    if(!d.nome&&!d.preco)return R(422,{erro:'Não consegui ler dados desse link. Preencha manualmente.'});
+    d.fonte=pg.url.hostname;
+    if(d.imagem){try{const im=await baixa(d.imagem,{max:1.5e6,accept:'image/*'});
+      if(/^image\/(jpeg|png|webp|gif)/i.test(im.ct))d.imagem='data:'+im.ct.split(';')[0]+';base64,'+im.buf.toString('base64');else d.imagem=''}catch(_){d.imagem=''}}
+    return R(200,d)
+  }catch(e){return R(e.status||500,{erro:e.status?e.message:'Não consegui ler esse link. Preencha manualmente.'})}};
+exports._t={privado,seguro,extrair,numero,metas};

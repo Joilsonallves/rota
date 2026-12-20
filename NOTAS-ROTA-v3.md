@@ -6,3 +6,9 @@
 - Restaurar backup pede confirmação.
 - PWA: manifest com ícones any + maskable, sw.js v3 (casco do app em cache, nunca dados do Supabase, limpa caches antigos), `_headers` para o Netlify (sw/index sem cache).
 - Nenhuma regra financeira, tabela ou SQL foi alterada.
+
+## Dados do produto a partir de um link (novo)
+- Metas > Nova meta: cole o link (https) e toque em "Buscar dados do link" para preencher nome, valor, descrição e foto. Só preenche campos vazios; você confere e salva.
+- Roda numa Netlify Function (`netlify/functions/produto.js`): só para usuário logado (token do Supabase), só https público (bloqueia IPs internos/localhost), lê JSON-LD/OpenGraph, devolve a foto reduzida. Nenhum dado financeiro passa por ela.
+- Para a função funcionar, o site precisa ser publicado no Netlify a partir do repositório do GitHub (ou pelo Netlify CLI). Arrastar só o zip de arquivos pode não publicar funções.
+- Alguns sites (inclusive o Mercado Livre) podem bloquear leitura automática; nesse caso o app avisa e o cadastro manual segue normal.
