@@ -112,7 +112,7 @@ async function resolve(url){
 
 function nomeDoLink(u){try{
   const seg=new URL(u).pathname.split('/').map(x=>{try{return decodeURIComponent(x)}catch(_){return x}}).filter(x=>/[a-z]{3,}[a-z0-9]*-[a-z0-9-]*[a-z]{2,}/i.test(x)).sort((a,b)=>b.length-a.length);
-  let t=(seg[0]||'').replace(/[-_]+(JM|NJ)$/i,'').replace(/[-_]+/g,' ').replace(/\bMLB-?\d+\b/gi,'').replace(/\s+/g,' ').trim();
+  let t=(seg[0]||'').replace(/[-_]+(JM|NJ)$/i,'').replace(/\bMLB-?\d+/gi,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();
   return t.length>=6?(t.charAt(0).toUpperCase()+t.slice(1)).slice(0,160):''}catch(_){return''}}
 
 async function logado(tok){
