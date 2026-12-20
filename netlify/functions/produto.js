@@ -110,6 +110,11 @@ async function resolve(url){
   if(ult&&!(ult.preco>0)){const id=idMl(...[...vistos].reverse(),ultUrl&&ultUrl.href);if(id){const a=await apiMl(id);if(a&&(a.preco>0||!util(ult))){ult=a}}}
   return{d:ult,url:ultUrl}}
 
+function nomeDoLink(u){try{
+  const seg=new URL(u).pathname.split('/').map(x=>{try{return decodeURIComponent(x)}catch(_){return x}}).filter(x=>/[a-z]{3,}[a-z0-9]*-[a-z0-9-]*[a-z]{2,}/i.test(x)).sort((a,b)=>b.length-a.length);
+  let t=(seg[0]||'').replace(/[-_]+(JM|NJ)$/i,'').replace(/[-_]+/g,' ').replace(/\bMLB-?\d+\b/gi,'').replace(/\s+/g,' ').trim();
+  return t.length>=6?(t.charAt(0).toUpperCase()+t.slice(1)).slice(0,160):''}catch(_){return''}}
+
 async function logado(tok){
   if(!tok)return false;
   const r=await D.fetch(SB+'/auth/v1/user',{headers:{apikey:KEY,authorization:'Bearer '+tok},signal:AbortSignal.timeout(6000)}).catch(()=>null);
@@ -123,11 +128,13 @@ exports.handler=async ev=>{
     if(!(await logado(tok)))return R(401,{erro:'Entre na sua conta para usar a busca.'});
     let url;try{url=JSON.parse(ev.body||'{}').url}catch(_){}
     if(typeof url!=='string'||url.length>2000)return R(400,{erro:'Link inválido.'});
-    const rs=await resolve(url),d=rs.d;
-    if(!d||!util(d))return R(422,{erro:'Não consegui ler esse link (o site respondeu uma página genérica). Abra o link no navegador, copie o endereço da página do produto e cole aqui, ou preencha manualmente.'});
+    let rs=null;try{rs=await resolve(url)}catch(e){if(!e.status||e.status<400)throw e;rs={err:e}}
+    const d=rs.d;
+    if(!d||!util(d)){const nm=nomeDoLink(url);if(nm)return R(200,{nome:nm,descricao:'',preco:0,moeda:'',imagem:'',fonte:new URL(url).hostname,parcial:true});
+      if(rs.err)throw rs.err;return R(422,{erro:'Não consegui ler esse link (o site respondeu uma página genérica). Abra o link no navegador, copie o endereço da página do produto e cole aqui, ou preencha manualmente.'})}
     d.fonte=rs.url.hostname;
     if(d.imagem){try{const im=await baixa(d.imagem,{max:1.5e6,accept:'image/*'});
       if(/^image\/(jpeg|png|webp|gif)/i.test(im.ct))d.imagem='data:'+im.ct.split(';')[0]+';base64,'+im.buf.toString('base64');else d.imagem=''}catch(_){d.imagem=''}}
     return R(200,d)
   }catch(e){return R(e.status||500,{erro:e.status?e.message:'Não consegui ler esse link. Preencha manualmente.'})}};
-exports._t={privado,seguro,extrair,numero,metas,util,proximo,idMl,resolve,D};
+exports._t={nomeDoLink,privado,seguro,extrair,numero,metas,util,proximo,idMl,resolve,D};

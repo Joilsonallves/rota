@@ -613,7 +613,7 @@ if(!r.ok)throw new Error(r.status===404?'A busca só funciona no site publicado 
 const n=$('#dl [name=n]'),v=$('#dl [name=v]'),d=$('#dl [name=desc]');
 if(j.nome&&!n.value.trim())n.value=j.nome;if(j.preco>0&&!(num(v.value)>0))v.value=money(j.preco);if(j.descricao&&!d.value.trim())d.value=j.descricao;
 FL=null;if(j.imagem){try{const bm=await createImageBitmap(await (await fetch(j.imagem)).blob()),k=Math.min(1,480/bm.width),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);FL=c.toDataURL('image/jpeg',.7)}catch(_){}}
-out.innerHTML=(FL?`<img src="${FL}" alt="" style="height:56px;border-radius:8px;vertical-align:middle;margin-right:8px">`:'')+esc(`Encontrado em ${j.fonte||'o site'}${j.preco>0?`: ${R(j.preco)}`:''}. Confira os campos e salve.`)}
+out.innerHTML=(FL?`<img src="${FL}" alt="" style="height:56px;border-radius:8px;vertical-align:middle;margin-right:8px">`:'')+esc(j.parcial?`${j.fonte||'O site'} bloqueou a leitura automática. Peguei só o nome a partir do link: preencha o valor e, se quiser, a foto.`:`Encontrado em ${j.fonte||'o site'}${j.preco>0?`: ${R(j.preco)}`:''}. Confira os campos e salve.`)}
 catch(e){out.textContent=e.message||'Não consegui ler esse link. Preencha manualmente.'}
 finally{b.disabled=false;b.textContent=t0}}});
 if(!sb){$('#m').textContent='Não foi possível carregar o Supabase. Verifique a internet e recarregue.'}else sb.auth.onAuthStateChange((ev,s)=>setTimeout(()=>{
