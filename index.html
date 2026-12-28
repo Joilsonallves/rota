@@ -168,7 +168,7 @@ Object.assign(c,{pct:pc,ess:e,tema:f.tema});f.csv.split('\n').forEach(l=>{let[d,
 demo:()=>{$('#dl').close();if(demo){S=demo;demo=null}else{demo=S;S=novo();const d=hoje();S.mov=[{id:'a',t:'sal',d,v:1900},{id:'b',t:'app',d,v:95,comb:22,outros:8,h:5},{id:'c',t:'desp',d,v:420,cat:'Alimentação',desc:'mercado'}];S.metas[0].g=90;migrar(S)}render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.i,b)});
 document.addEventListener('input',e=>{if(e.target.id!=='sv'&&e.target.id!=='sd')return;const v=num($('#sv').value),d=num($('#sd').value);if(!(v>0&&d>0))return $('#so').textContent='Informe valores maiores que zero.';const n=Math.ceil(v/d),n2=Math.ceil(v/(d+20));$('#so').textContent=`${n} dia(s), até ${quando(n,media().cal)}. Ganhando R$ 20 a mais por dia: ${n2} dia(s), economia de ${n-n2}.`});
-const sb=window.supabase?.createClient('https://htyhjhgjspocrvyhujeu.supabase.co','sb_publishable_btQPJAL_W1lco1tr4nwdWg_KYIZ8bnK');
+const sb=window.supabase?.createClient('https://juklxddeivpvirmleeni.supabase.co','sb_publishable_WgKafzamZvQMZENHlruxgg_Ptnox7JD');
 let U=null,ver=0,pend=false,fila=Promise.resolve(),modo='entrar';
 const vazio=()=>{const s=novo();s.metas=[];s.cfg.sal=0;s.cfg.esc='nenhuma';s.perfil.onboardingConcluido=false;s.quarto=quartoNovo();return s}
 function sync(){pend=true;fila=fila.then(async()=>{if(!pend||!U)return;pend=false;const data=demo||S;

@@ -1,8 +1,8 @@
 // ROTA: lê nome, valor, descrição e foto de um link de produto (Mercado Livre, Amazon, etc.).
 // Só aceita usuários logados no ROTA (token do Supabase) e só links https públicos.
 const dns=require('dns').promises,net=require('net');
-const SB=process.env.SUPABASE_URL||'https://htyhjhgjspocrvyhujeu.supabase.co';
-const KEY=process.env.SUPABASE_KEY||'sb_publishable_btQPJAL_W1lco1tr4nwdWg_KYIZ8bnK';
+const SB=process.env.SUPABASE_URL||'https://juklxddeivpvirmleeni.supabase.co';
+const KEY=process.env.SUPABASE_KEY||'sb_publishable_WgKafzamZvQMZENHlruxgg_Ptnox7JD';
 const UA='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
 const D={fetch:(...a)=>fetch(...a),lookup:(h)=>dns.lookup(h,{all:true})};
 const erro=(m,s=400)=>Object.assign(new Error(m),{status:s});
