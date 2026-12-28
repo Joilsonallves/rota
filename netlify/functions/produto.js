@@ -116,6 +116,13 @@ async function apiProd(id,dg){
     const r=await D.fetch('https://api.mercadolibre.com/products/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('products:'+r.status+await corpo(r));return null}
     const j=await r.json();if(!j.name)return null;const p=j.pictures&&j.pictures[0],bb=j.buy_box_winner||{};
     return{nome:ent(j.name).slice(0,160),descricao:ent((j.short_description&&j.short_description.content)||'').slice(0,500),preco:numero(bb.price),moeda:bb.currency_id||'BRL',imagem:(p&&(p.secure_url||p.url))||''}}catch(_){return null}}
+async function apiBusca(id,nome,dg){
+  try{if(!nome)return null;const h=await cabMl(dg);if(!h.authorization)return null;
+    const r=await D.fetch('https://api.mercadolibre.com/sites/MLB/search?limit=50&q='+encodeURIComponent(nome),{signal:AbortSignal.timeout(7000),headers:h});
+    if(!r.ok){dg&&dg.push('busca:'+r.status+await corpo(r));return null}
+    const j=await r.json(),x=(j.results||[]).find(y=>y.id===id);
+    if(!x){dg&&dg.push('busca:item_fora_dos_resultados');return null}
+    return{nome:ent(x.title).slice(0,160),descricao:'',preco:numero(x.price),moeda:x.currency_id||'BRL',imagem:String(x.thumbnail||'').replace(/^http:/,'https:').replace(/-I\.(jpg|webp)$/,'-O.$1')}}catch(_){return null}}
 async function apiMl(id,dg){
   try{const h=await cabMl(dg);const r=await D.fetch('https://api.mercadolibre.com/items/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('items:'+r.status+await corpo(r));return null}
     const j=await r.json(),n=numero(j.price);if(!j.title)return null;
@@ -129,7 +136,7 @@ async function resolve(url,dg=[]){
     if(!ult||(!util(ult)&&util(d))||(util(d)&&d.preco>ult.preco)){ult=d;ultUrl=pg.url}
     if(d.preco>0)break;
     alvo=proximo(html,pg.url.href,vistos)}
-  if(!(ult&&ult.preco>0)){const tudo=[...vistos].reverse().concat(ultUrl?[ultUrl.href]:[],[url]);const id=idMl(...tudo);if(!id)dg.push('sem_codigo_MLB_no_link');let a=id?await apiMl(id,dg):null;if(!a&&id)a=await apiProd(id,dg);if(!a){const up=idUp(...tudo);if(up)a=await apiUp(up,dg)}
+  if(!(ult&&ult.preco>0)){const tudo=[...vistos].reverse().concat(ultUrl?[ultUrl.href]:[],[url]);const id=idMl(...tudo);if(!id)dg.push('sem_codigo_MLB_no_link');let a=id?await apiMl(id,dg):null;if(!a&&id)a=await apiProd(id,dg);if(!a&&id)a=await apiBusca(id,nomeDoLink(url),dg);if(!a){const up=idUp(...tudo);if(up)a=await apiUp(up,dg)}
     if(a&&(a.preco>0||!ult||!util(ult)))ult=a}
   if(ult&&!util(ult))dg.push('pagina_generica');
   if(!ult&&errPg)throw errPg;
