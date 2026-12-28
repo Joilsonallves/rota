@@ -96,27 +96,28 @@ function proximo(html,base,vistos){
   return ''}
 function idMl(...t){for(const x of t){const m=String(x||'').match(/(?:wid|item_id|itemId)=MLB-?(\d{6,})/i);if(m)return'MLB'+m[1]}
   for(const x of t){const m=String(x||'').match(/MLB-?(\d{6,})/i);if(m)return'MLB'+m[1]}return''}
+const corpo=async r=>{try{return ' '+(await r.text()).replace(/\s+/g,' ').slice(0,140)}catch(_){return''}};
 let TK=null;
 async function tokenMl(dg){
   const id=process.env.ML_APP_ID,sec=process.env.ML_SECRET;if(!id||!sec){dg&&dg.push('chaves_ml:ausentes_no_netlify');return''}
   if(TK&&TK.exp>Date.now()+60000)return TK.t;
   const r=await D.fetch('https://api.mercadolibre.com/oauth/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',accept:'application/json'},body:new URLSearchParams({grant_type:'client_credentials',client_id:id,client_secret:sec}).toString(),signal:AbortSignal.timeout(6000)}).catch(()=>null);
-  if(!r||!r.ok){dg&&dg.push('token_ml:'+(r?r.status:'sem_resposta'));return''}const j=await r.json().catch(()=>({}));if(!j.access_token){dg&&dg.push('token_ml:vazio');return''}
+  if(!r||!r.ok){dg&&dg.push('token_ml:'+(r?r.status+await corpo(r):'sem_resposta'));return''}const j=await r.json().catch(()=>({}));if(!j.access_token){dg&&dg.push('token_ml:vazio');return''}
   TK={t:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000};return TK.t}
 async function cabMl(dg){const t=await tokenMl(dg);return t?{accept:'application/json',authorization:'Bearer '+t}:{accept:'application/json'}}
 function idUp(...t){for(const x of t){const m=String(x||'').match(/MLBU\d{6,}/i);if(m)return m[0].toUpperCase()}return''}
 async function apiUp(id,dg){
   try{const h=await cabMl(dg);if(!h.authorization)return null;
-    const r=await D.fetch('https://api.mercadolibre.com/user-products/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('user_products:'+r.status);return null}
+    const r=await D.fetch('https://api.mercadolibre.com/user-products/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('user_products:'+r.status+await corpo(r));return null}
     const j=await r.json();if(!j.name)return null;const p=j.pictures&&j.pictures[0];
     return{nome:ent(j.name).slice(0,160),descricao:'',preco:0,moeda:'BRL',imagem:(p&&(p.secure_url||p.url))||''}}catch(_){return null}}
 async function apiProd(id,dg){
   try{const h=await cabMl(dg);if(!h.authorization)return null;
-    const r=await D.fetch('https://api.mercadolibre.com/products/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('products:'+r.status);return null}
+    const r=await D.fetch('https://api.mercadolibre.com/products/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('products:'+r.status+await corpo(r));return null}
     const j=await r.json();if(!j.name)return null;const p=j.pictures&&j.pictures[0],bb=j.buy_box_winner||{};
     return{nome:ent(j.name).slice(0,160),descricao:ent((j.short_description&&j.short_description.content)||'').slice(0,500),preco:numero(bb.price),moeda:bb.currency_id||'BRL',imagem:(p&&(p.secure_url||p.url))||''}}catch(_){return null}}
 async function apiMl(id,dg){
-  try{const h=await cabMl(dg);const r=await D.fetch('https://api.mercadolibre.com/items/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('items:'+r.status);return null}
+  try{const h=await cabMl(dg);const r=await D.fetch('https://api.mercadolibre.com/items/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok){dg&&dg.push('items:'+r.status+await corpo(r));return null}
     const j=await r.json(),n=numero(j.price);if(!j.title)return null;
     let desc='';try{const rd=await D.fetch('https://api.mercadolibre.com/items/'+id+'/description',{signal:AbortSignal.timeout(5000),headers:h});if(rd.ok){const jd=await rd.json();desc=ent(jd.plain_text||'').slice(0,500)}}catch(_){}
     return{nome:ent(j.title).slice(0,160),descricao:desc,preco:n,moeda:j.currency_id||'BRL',imagem:(j.pictures&&j.pictures[0]&&(j.pictures[0].secure_url||j.pictures[0].url))||j.thumbnail||''}}catch(_){return null}}
