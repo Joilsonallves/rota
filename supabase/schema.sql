@@ -91,3 +91,8 @@ revoke all on function public.excluir_minha_conta() from public, anon;
 revoke all on function public.verificar_missoes() from public, anon;
 grant execute on function public.excluir_minha_conta() to authenticated;
 grant execute on function public.verificar_missoes() to authenticated;
+
+-- Permissões da API (sem elas o app recebe "permission denied for table app_state"). Aplicada como "rota_grants_api".
+grant usage on schema public to authenticated;
+grant select, insert, update on public.app_state to authenticated;
+grant select on public.missoes_xp to authenticated;
