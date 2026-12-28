@@ -95,19 +95,35 @@ function proximo(html,base,vistos){
   for(const u of c){try{const h=new URL(ent(u).replace(/\\u002F/gi,'/'),base).href;if(!vistos.has(h)&&/^https:/.test(h))return h}catch(_){}}
   return ''}
 function idMl(...t){for(const x of t){const m=String(x||'').match(/MLB-?(\d{6,})/i);if(m)return'MLB'+m[1]}return''}
+let TK=null;
+async function tokenMl(){
+  const id=process.env.ML_APP_ID,sec=process.env.ML_SECRET;if(!id||!sec)return'';
+  if(TK&&TK.exp>Date.now()+60000)return TK.t;
+  const r=await D.fetch('https://api.mercadolibre.com/oauth/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',accept:'application/json'},body:new URLSearchParams({grant_type:'client_credentials',client_id:id,client_secret:sec}).toString(),signal:AbortSignal.timeout(6000)}).catch(()=>null);
+  if(!r||!r.ok)return'';const j=await r.json().catch(()=>({}));if(!j.access_token)return'';
+  TK={t:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000};return TK.t}
+async function cabMl(){const t=await tokenMl();return t?{accept:'application/json',authorization:'Bearer '+t}:{accept:'application/json'}}
+function idUp(...t){for(const x of t){const m=String(x||'').match(/MLBU\d{6,}/i);if(m)return m[0].toUpperCase()}return''}
+async function apiUp(id){
+  try{const h=await cabMl();if(!h.authorization)return null;
+    const r=await D.fetch('https://api.mercadolibre.com/user-products/'+id,{signal:AbortSignal.timeout(6000),headers:h});if(!r.ok)return null;
+    const j=await r.json();if(!j.name)return null;const p=j.pictures&&j.pictures[0];
+    return{nome:ent(j.name).slice(0,160),descricao:'',preco:0,moeda:'BRL',imagem:(p&&(p.secure_url||p.url))||''}}catch(_){return null}}
 async function apiMl(id){
-  try{const r=await D.fetch('https://api.mercadolibre.com/items/'+id,{signal:AbortSignal.timeout(6000),headers:{accept:'application/json'}});if(!r.ok)return null;
+  try{const r=await D.fetch('https://api.mercadolibre.com/items/'+id,{signal:AbortSignal.timeout(6000),headers:await cabMl()});if(!r.ok)return null;
     const j=await r.json(),n=numero(j.price);if(!j.title)return null;
     return{nome:ent(j.title).slice(0,160),descricao:'',preco:n,moeda:j.currency_id||'BRL',imagem:(j.pictures&&j.pictures[0]&&(j.pictures[0].secure_url||j.pictures[0].url))||j.thumbnail||''}}catch(_){return null}}
 async function resolve(url){
-  const vistos=new Set();let alvo=url,ult=null,ultUrl=null;
+  const vistos=new Set();let alvo=url,ult=null,ultUrl=null,errPg=null;
   for(let i=0;i<4&&alvo;i++){
-    vistos.add(alvo);const pg=await baixa(alvo,{max:1.5e6,accept:'text/html,application/xhtml+xml',truncar:true});
+    vistos.add(alvo);let pg;try{pg=await baixa(alvo,{max:1.5e6,accept:'text/html,application/xhtml+xml',truncar:true})}catch(e){if(!e.status||e.status<400)throw e;errPg=e;break}
     const html=pg.buf.toString('utf8'),d=extrair(html,pg.url.href);vistos.add(pg.url.href);
     if(!ult||(!util(ult)&&util(d))||(util(d)&&d.preco>ult.preco)){ult=d;ultUrl=pg.url}
     if(d.preco>0)break;
     alvo=proximo(html,pg.url.href,vistos)}
-  if(ult&&!(ult.preco>0)){const id=idMl(...[...vistos].reverse(),ultUrl&&ultUrl.href);if(id){const a=await apiMl(id);if(a&&(a.preco>0||!util(ult))){ult=a}}}
+  if(!(ult&&ult.preco>0)){const tudo=[...vistos].reverse().concat(ultUrl?[ultUrl.href]:[],[url]);const id=idMl(...tudo);let a=id?await apiMl(id):null;if(!a){const up=idUp(...tudo);if(up)a=await apiUp(up)}
+    if(a&&(a.preco>0||!ult||!util(ult)))ult=a}
+  if(!ult&&errPg)throw errPg;
   return{d:ult,url:ultUrl}}
 
 function nomeDoLink(u){try{

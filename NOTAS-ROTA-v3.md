@@ -12,3 +12,6 @@
 - Roda numa Netlify Function (`netlify/functions/produto.js`): só para usuário logado (token do Supabase), só https público (bloqueia IPs internos/localhost), lê JSON-LD/OpenGraph, devolve a foto reduzida. Nenhum dado financeiro passa por ela.
 - Para a função funcionar, o site precisa ser publicado no Netlify a partir do repositório do GitHub (ou pelo Netlify CLI). Arrastar só o zip de arquivos pode não publicar funções.
 - Alguns sites (inclusive o Mercado Livre) podem bloquear leitura automática; nesse caso o app avisa e o cadastro manual segue normal.
+
+## API oficial do Mercado Livre (opcional)
+Defina no Netlify (Site configuration > Environment variables) `ML_APP_ID` e `ML_SECRET` e republique. Sem elas a busca continua funcionando só por leitura da página. As chaves nunca vão para o código nem para o GitHub.
